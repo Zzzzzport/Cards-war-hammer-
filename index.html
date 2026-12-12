@@ -1,1 +1,252 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Гримдарк: Карты Войны</title>
+<script src="https://telegram.org"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  body {
+    background: radial-gradient(circle at center, #252930 0%, #111317 100%);
+    color: #e2e8f0;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    height: 100vh;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    position: relative;
+  }
+  /* Холст для серого металлического тумана */
+  #fogCanvas {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    pointer-events: none;
+    z-index: 5;
+    opacity: 0.55;
+  }
+  .arena {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-around;
+    align-items: center;
+    padding: 15px;
+    z-index: 2;
+  }
+  .status-bar {
+    background: rgba(15, 18, 22, 0.85);
+    border: 1px solid #475569;
+    padding: 8px 16px;
+    border-radius: 8px;
+    font-size: 14px;
+    text-align: center;
+    letter-spacing: 0.5px;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.6);
+  }
+  .card {
+    width: 170px;
+    background: linear-gradient(145deg, #2d333b, #1c2026);
+    border: 2px solid #64748b;
+    border-radius: 12px;
+    padding: 10px;
+    box-shadow: 0 10px 25px rgba(0,0,0,0.8), inset 0 0 15px rgba(148, 163, 184, 0.15);
+    transition: transform 0.2s, border-color 0.2s;
+    position: relative;
+  }
+  .card.enemy { border-color: #7f1d1d; }
+  .card.player { border-color: #1e40af; }
+  .card-title {
+    font-size: 13px;
+    font-weight: bold;
+    text-transform: uppercase;
+    text-align: center;
+    margin-bottom: 6px;
+    color: #f8fafc;
+    border-bottom: 1px solid #475569;
+    padding-bottom: 4px;
+  }
+  .card-art {
+    height: 95px;
+    background: #0f1115;
+    border: 1px solid #334155;
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 36px;
+    margin-bottom: 8px;
+  }
+  .hp-bar {
+    background: #0f172a;
+    border: 1px solid #475569;
+    border-radius: 4px;
+    text-align: center;
+    font-weight: bold;
+    font-size: 14px;
+    padding: 3px;
+    margin-bottom: 8px;
+    color: #4ade80;
+  }
+  .stats {
+    display: flex;
+    justify-content: space-between;
+    gap: 4px;
+  }
+  .stat-btn {
+    flex: 1;
+    background: #1e293b;
+    border: 1px solid #475569;
+    border-radius: 6px;
+    padding: 6px 2px;
+    text-align: center;
+    color: #fff;
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .stat-btn:active { transform: scale(0.92); background: #334155; }
+  .stat-icon { display: block; font-size: 14px; margin-bottom: 2px; }
+  .shake { animation: shake 0.3s; }
+  @keyframes shake {
+    0% { transform: translateX(0); }
+    25% { transform: translateX(-6px); }
+    50% { transform: translateX(6px); }
+    75% { transform: translateX(-6px); }
+    100% { transform: translateX(0); }
+  }
+</style>
+</head>
+<body>
 
+<canvas id="fogCanvas"></canvas>
+
+<div class="arena">
+  <!-- Карта врага -->
+  <div class="card enemy" id="enemyCard">
+    <div class="card-title">Босс Орков</div>
+    <div class="card-art">👹</div>
+    <div class="hp-bar" id="enemyHp">❤️ 120</div>
+    <div class="stats">
+      <div class="stat-btn"><span class="stat-icon">⚔️</span>35</div>
+      <div class="stat-btn"><span class="stat-icon">🔫</span>15</div>
+      <div class="stat-btn"><span class="stat-icon">🔮</span>5</div>
+    </div>
+  </div>
+
+  <div class="status-bar" id="log">Выбери тип атаки на своей карте!</div>
+
+  <!-- Карта игрока -->
+  <div class="card player" id="playerCard">
+    <div class="card-title">Космодесантник</div>
+    <div class="card-art">🛡️</div>
+    <div class="hp-bar" id="playerHp">❤️ 100</div>
+    <div class="stats">
+      <div class="stat-btn" onclick="attack('melee', 25)"><span class="stat-icon">⚔️</span>25</div>
+      <div class="stat-btn" onclick="attack('ranged', 30)"><span class="stat-icon">🔫</span>30</div>
+      <div class="stat-btn" onclick="attack('psychic', 15)"><span class="stat-icon">🔮</span>15</div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // Инициализация Telegram WebApp
+  if (window.Telegram && window.Telegram.WebApp) {
+    window.Telegram.WebApp.expand();
+  }
+
+  let playerHp = 100;
+  let enemyHp = 120;
+  let isPlayerTurn = true;
+
+  function attack(type, dmg) {
+    if (!isPlayerTurn || playerHp <= 0 || enemyHp <= 0) return;
+    isPlayerTurn = false;
+
+    const enemyCard = document.getElementById('enemyCard');
+    const log = document.getElementById('log');
+
+    enemyHp = Math.max(0, enemyHp - dmg);
+    document.getElementById('enemyHp').innerText = '❤️ ' + enemyHp;
+    enemyCard.classList.add('shake');
+    setTimeout(() => enemyCard.classList.remove('shake'), 300);
+
+    if (enemyHp === 0) {
+      log.innerText = 'Победа! Враг повержен!';
+      return;
+    }
+
+    log.innerText = `Ты нанес ${dmg} урона! Ход врага...`;
+
+    // Ответный удар врага
+    setTimeout(() => {
+      const enemyAttacks = [
+        { name: 'Рубилой', dmg: 35 },
+        { name: 'Стрельбой', dmg: 15 }
+      ];
+      const choice = enemyAttacks[Math.floor(Math.random() * enemyAttacks.length)];
+      playerHp = Math.max(0, playerHp - choice.dmg);
+      document.getElementById('playerHp').innerText = '❤️ ' + playerHp;
+
+      const playerCard = document.getElementById('playerCard');
+      playerCard.classList.add('shake');
+      setTimeout(() => playerCard.classList.remove('shake'), 300);
+
+      if (playerHp === 0) {
+        log.innerText = 'Поражение! Твой боец пал.';
+      } else {
+        log.innerText = `Враг атаковал (${choice.name}: -${choice.dmg}). Твой ход!`;
+        isPlayerTurn = true;
+      }
+    }, 1000);
+  }
+
+  // Генератор холодного металлического тумана
+  const canvas = document.getElementById('fogCanvas');
+  const ctx = canvas.getContext('2d');
+  let width, height;
+
+  function resize() {
+    width = canvas.width = window.innerWidth;
+    height = canvas.height = window.innerHeight;
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  const particles = [];
+  for (let i = 0; i < 28; i++) {
+    particles.push({
+      x: Math.random() * width,
+      y: Math.random() * height,
+      r: Math.random() * 140 + 80,
+      vx: (Math.random() - 0.5) * 0.6,
+      vy: (Math.random() - 0.5) * 0.3,
+      alpha: Math.random() * 0.15 + 0.05
+    });
+  }
+
+  function drawFog() {
+    ctx.clearRect(0, 0, width, height);
+    for (let p of particles) {
+      p.x += p.vx;
+      p.y += p.vy;
+      if (p.x < -p.r) p.x = width + p.r;
+      if (p.x > width + p.r) p.x = -p.r;
+      if (p.y < -p.r) p.y = height + p.r;
+      if (p.y > height + p.r) p.y = -p.r;
+
+      const grad = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r);
+      grad.addColorStop(0, `rgba(180, 195, 210, ${p.alpha})`);
+      grad.addColorStop(1, 'rgba(180, 195, 210, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    requestAnimationFrame(drawFog);
+  }
+  drawFog();
+</script>
+</body>
+</html>
