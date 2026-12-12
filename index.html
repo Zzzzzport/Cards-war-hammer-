@@ -3,589 +3,138 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Гримдарк: Карты Войны</title>
+<title>Combat Cards</title>
 <script src="https://telegram.org"></script>
-<style>
-  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-tap-highlight-color: transparent; }
-  :root {
-    --bg-dark: #0b0d10;
-    --panel-bg: rgba(18, 22, 28, 0.92);
-    --border-steel: #475569;
-    --gold: #d4af37;
-    --gold-dim: #856a1d;
-    --text-main: #e2e8f0;
-    --text-muted: #94a3b8;
-    --danger: #ef4444;
-    --hp-green: #4ade80;
-  }
-  body {
-    background: radial-gradient(circle at 50% 20%, #1e242d 0%, #090b0e 100%);
-    color: var(--text-main);
-    font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-    height: 100vh;
-    overflow: hidden;
-    position: relative;
-  }
-  #fogCanvas {
-    position: fixed;
-    top: 0; left: 0;
-    width: 100%; height: 100%;
-    pointer-events: none;
-    z-index: 10;
-    opacity: 0.65;
-  }
-  .screen {
-    position: absolute;
-    inset: 0;
-    display: none;
-    flex-direction: column;
-    justify-content: space-between;
-    padding: 16px;
-    z-index: 2;
-  }
-  .screen.active { display: flex; }
-  .top-profile {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    background: var(--panel-bg);
-    border: 1px solid var(--border-steel);
-    border-bottom: 2px solid var(--gold-dim);
-    border-radius: 10px;
-    padding: 10px 14px;
-    box-shadow: 0 4px 20px rgba(0,0,0,0.7);
-  }
-  .player-info { display: flex; flex-direction: column; }
-  .player-name { font-weight: 700; font-size: 15px; color: #fff; }
-  .player-rank { font-size: 11px; color: var(--gold); text-transform: uppercase; letter-spacing: 1px; }
-  .resources { display: flex; gap: 12px; font-weight: bold; font-size: 14px; }
-  .res-item { background: #0f1318; padding: 4px 10px; border-radius: 6px; border: 1px solid #334155; }
-  .hero-banner { text-align: center; margin: 10px 0; }
-  .game-subtitle { font-size: 11px; letter-spacing: 3px; color: var(--gold); text-transform: uppercase; margin-bottom: 4px; }
-  .game-title {
-    font-size: 28px;
-    font-weight: 900;
-    text-transform: uppercase;
-    letter-spacing: 2px;
-    background: linear-gradient(180deg, #ffffff 0%, #94a3b8 100%);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-  }
-  .section-label { font-size: 12px; text-transform: uppercase; letter-spacing: 1.5px; color: var(--text-muted); margin-bottom: 8px; text-align: center; }
-  .factions-list { display: flex; flex-direction: column; gap: 10px; }
-  .faction-card {
-    background: linear-gradient(90deg, rgba(24,29,37,0.95) 0%, rgba(15,18,23,0.95) 100%);
-    border: 1px solid #334155;
-    border-radius: 12px;
-    padding: 12px 14px;
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    cursor: pointer;
-  }
-  .faction-card.selected {
-    border-color: var(--gold);
-    background: linear-gradient(90deg, rgba(42,38,24,0.95) 0%, rgba(18,22,28,0.95) 100%);
-    box-shadow: 0 0 15px rgba(212, 175, 55, 0.25);
-  }
-  .faction-icon {
-    width: 44px; height: 44px;
-    border-radius: 8px;
-    background: #0b0d10;
-    border: 1px solid #475569;
-    display: flex; align-items: center; justify-content: center;
-    font-size: 24px;
-  }
-  .faction-details { flex: 1; }
-  .faction-name { font-weight: 700; font-size: 15px; color: #fff; }
-  .faction-trait { font-size: 11px; color: var(--gold); margin-top: 2px; }
-  .faction-desc { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
-  .btn-primary {
-    width: 100%;
-    padding: 16px;
-    background: linear-gradient(180deg, #b91c1c 0%, #7f1d1d 100%);
-    border: 1px solid #f87171;
-    border-radius: 12px;
-    color: #fff;
-    font-size: 16px;
-    font-weight: 800;
-    text-transform: uppercase;
-    letter-spacing: 1.5px;
-    cursor: pointer;
-  }
-  .btn-primary:active { transform: scale(0.97); }
-  .battle-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    background: var(--panel-bg);
-    border: 1px solid var(--border-steel);
-    border-radius: 8px;
-    padding: 8px 12px;
-  }
-  .btn-retreat { background: #1e293b; border: 1px solid #475569; color: #cbd5e1; padding: 5px 10px; border-radius: 6px; font-size: 12px; cursor: pointer; }
-  .warlord-badge { font-size: 12px; font-weight: bold; color: var(--gold); }
-  .board-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; width: 100%; }
-  .unit-card {
-    background: linear-gradient(160deg, #262c36 0%, #14181f 100%);
-    border: 1.5px solid #475569;
-    border-radius: 10px;
-    padding: 6px;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    height: 158px;
-    position: relative;
-  }
-  .unit-card.enemy { border-color: #7f1d1d; }
-  .unit-card.player { border-color: #1d4ed8; }
-  .unit-card.alpha { border-color: #0d9488; }
-  .unit-card.dead { opacity: 0.22; filter: grayscale(100%); }
-  .unit-name { font-size: 10px; font-weight: 700; text-align: center; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-bottom: 1px solid #334155; padding-bottom: 3px; }
-  .unit-art { flex: 1; background: radial-gradient(circle, #1e293b 0%, #090b0e 100%); border-radius: 6px; margin: 4px 0; display: flex; align-items: center; justify-content: center; font-size: 32px; }
-  .unit-hp { background: #090d12; border-radius: 4px; text-align: center; font-size: 12px; font-weight: 800; color: var(--hp-green); padding: 2px; margin-bottom: 4px; border: 1px solid #1e293b; }
-  .unit-stats { display: flex; justify-content: space-between; font-size: 10px; font-weight: 700; background: #0f1318; padding: 3px 4px; border-radius: 4px; }
-  .dmg-popup { position: absolute; top: 35%; left: 50%; transform: translate(-50%, -50%); color: #ef4444; font-size: 20px; font-weight: 900; text-shadow: 0 2px 6px #000; animation: floatUp 0.8s forwards; pointer-events: none; z-index: 20; }
-  @keyframes floatUp { 0% { opacity: 1; transform: translate(-50%, 0) scale(0.8); } 100% { opacity: 0; transform: translate(-50%, -35px) scale(1.2); } }
-  .battle-log { background: rgba(11, 13, 16, 0.9); border: 1px solid #334155; border-left: 3px solid var(--gold); padding: 8px 12px; border-radius: 6px; font-size: 12px; text-align: center; }
-  .command-panel { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-  .cmd-btn { background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%); border: 1px solid #475569; border-radius: 10px; padding: 10px 4px; color: #fff; text-align: center; cursor: pointer; }
-  .cmd-btn:active { transform: scale(0.94); border-color: var(--gold); }
-  .cmd-btn.disabled { opacity: 0.4; pointer-events: none; }
-  .cmd-icon { font-size: 18px; display: block; margin-bottom: 2px; }
-  .cmd-title { font-size: 11px; font-weight: 700; text-transform: uppercase; }
-  .cmd-total { font-size: 12px; color: var(--gold); font-weight: 800; margin-top: 2px; }
-  .shake { animation: shake 0.3s; }
-  @keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
-  .modal { position: fixed; inset: 0; background: rgba(5, 7, 10, 0.88); display: none; flex-direction: column; align-items: center; justify-content: center; padding: 24px; z-index: 30; text-align: center; }
-  .modal.active { display: flex; }
-  .modal-box { background: #14181f; border: 2px solid var(--gold); border-radius: 14px; padding: 24px; width: 100%; max-width: 320px; }
-  .modal-title { font-size: 24px; font-weight: 900; margin-bottom: 8px; text-transform: uppercase; }
-  .modal-reward { font-size: 14px; color: var(--gold); margin-bottom: 20px; }
-</style>
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
 
 <canvas id="fogCanvas"></canvas>
 
-<!-- ЭКРАН 1: ГЛАВНОЕ МЕНЮ -->
-<div class="screen active" id="menuScreen">
-  <div class="top-profile">
-    <div class="player-info">
-      <span class="player-name" id="tgUserName">Командир Астартес</span>
-      <span class="player-rank" id="playerRank">Ранг: Неофит</span>
+<div class="app-container">
+  <!-- ВЕРХНЯЯ ПАНЕЛЬ (КАК В COMBAT CARDS) -->
+  <div class="top-hud">
+    <div class="currency-row">
+      <div class="lvl-ribbon" id="playerLvl">1</div>
+      <div class="res-pill"><span>⚡ <span id="energyVal">80/80</span></span><span class="res-plus">+</span></div>
+      <div class="res-pill"><span>🪙 <span id="coinsVal">250</span></span><span class="res-plus">+</span></div>
+      <div class="res-pill"><span>🧪 <span id="plasmaVal">50</span></span><span class="res-plus">+</span></div>
     </div>
-    <div class="resources">
-      <div class="res-item">💀 <span id="skullsCount">0</span></div>
-      <div class="res-item">🏆 <span id="winsCount">0</span></div>
-    </div>
-  </div>
 
-  <div class="hero-banner">
-    <div class="game-subtitle">Война в мрачной тьме</div>
-    <div class="game-title">Гримдарк: Карты</div>
-  </div>
-
-  <div>
-    <div class="section-label">Выбери легион для высадки</div>
-    <div class="factions-list">
-      <div class="faction-card selected" onclick="selectFaction('ultramarines', this)">
-        <div class="faction-icon">🛡️</div>
-        <div class="faction-details">
-          <div class="faction-name">Ультрамарины</div>
-          <div class="faction-trait">Приказ: +5 ко всей стрельбе отряда</div>
-          <div class="faction-desc">Сбалансированный отряд, силён в огневом бою.</div>
+    <div class="profile-card">
+      <div class="avatar-box" id="userAvatar">🪖</div>
+      <div class="profile-meta">
+        <div class="profile-top">
+          <span class="p-name" id="userName">КОМАНДИР</span>
+          <span class="p-rank" id="userRank">РАЗВЕДЧИК</span>
         </div>
-      </div>
-
-      <div class="faction-card" onclick="selectFaction('alpha', this)">
-        <div class="faction-icon">🐍</div>
-        <div class="faction-details">
-          <div class="faction-name">Альфа-Легион</div>
-          <div class="faction-trait">Засада: Первый удар наносит х1.5 урона</div>
-          <div class="faction-desc">Мастера скрытных ударов и диверсий.</div>
-        </div>
-      </div>
-
-      <div class="faction-card" onclick="selectFaction('orks', this)">
-        <div class="faction-icon">🪓</div>
-        <div class="faction-details">
-          <div class="faction-name">Орки (Злые Солнца)</div>
-          <div class="faction-trait">WAAAGH!: +8 к ближнему бою отряда</div>
-          <div class="faction-desc">Сокрушительный натиск в рукопашной схватке.</div>
+        <div class="skull-progress-wrap">
+          <div class="skull-progress-fill" id="skullBarFill" style="width: 0%"></div>
+          <div class="skull-progress-text">💀 <span id="skullBarText">0/5</span></div>
         </div>
       </div>
     </div>
   </div>
 
-  <button class="btn-primary" onclick="startBattle()">⚔️ Вступить в бой</button>
+  <!-- ВКЛАДКА 1: БИТВА (ГЛАВНЫЙ ЭКРАН) -->
+  <div class="tab-content active" id="tabBattle">
+    <div class="mode-switcher">
+      <div class="arrow-btn" onclick="switchMode(-1)">‹</div>
+      <div class="mode-title-box">
+        <div class="mode-title" id="modeTitle">ОБЫЧНЫЙ РЕЖИМ</div>
+        <div class="mode-dots">
+          <div class="dot active" id="dot0"></div>
+          <div class="dot" id="dot1"></div>
+          <div class="dot" id="dot2"></div>
+        </div>
+      </div>
+      <div class="arrow-btn" onclick="switchMode(1)">›</div>
+    </div>
+
+    <div class="battle-bottom-zone">
+      <div class="war-subtitle">УНИЧТОЖАЙТЕ ВРАГОВ И ПОЛУЧАЙТЕ НАГРАДЫ!</div>
+      <button class="btn-war" onclick="startBattle()">ВОЙНА</button>
+
+      <!-- 4 СЛОТА ЧЕРЕПОВ -->
+      <div class="skull-slots-grid" id="skullSlotsGrid"></div>
+    </div>
+  </div>
+
+  <!-- ВКЛАДКА 2: КАРТЫ И КОЛОДА -->
+  <div class="tab-content" id="tabCards">
+    <div class="page-pad">
+      <div class="panel-box">
+        <div class="panel-header">ВЫБОР АКТИВНОЙ ФРАКЦИИ</div>
+        <div class="faction-tabs">
+          <div class="f-tab active" onclick="selectFaction('ultramarines', this)">🛡️ Ультрамарины</div>
+          <div class="f-tab" onclick="selectFaction('alpha', this)">🐍 Альфа-Легион</div>
+          <div class="f-tab" onclick="selectFaction('orks', this)">🪓 Орки</div>
+        </div>
+      </div>
+      <div class="panel-box">
+        <div class="panel-header" id="deckHeaderTitle">ВАШ ОТРЯД (УЛЬТРАМАРИНЫ)</div>
+        <div class="cards-grid" id="collectionGrid"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ВКЛАДКА 3: МАГАЗИН -->
+  <div class="tab-content" id="tabShop">
+    <div class="page-pad">
+      <div class="panel-box">
+        <div class="panel-header">КОНТЕЙНЕРЫ СНАБЖЕНИЯ</div>
+        <p style="font-size:12px; color:#94a3b8; margin-bottom:10px;">Открывайте паки, чтобы получить золото и усилить карты.</p>
+        <button class="btn-war" style="width:100%; font-size:16px; padding:10px;" onclick="buyPack(100)">📦 ПАК БОЙЦА (100 🪙)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ВКЛАДКА 4: КЛАНЫ -->
+  <div class="tab-content" id="tabClans">
+    <div class="page-pad">
+      <div class="panel-box">
+        <div class="panel-header">ОРДЕН И РЕЙТИНГ</div>
+        <p style="font-size:12px; color:#94a3b8;">Ваши победы: <b id="statWins" style="color:#fff;">0</b>. Побеждайте в режиме «Война», чтобы повышать ранг.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ВКЛАДКА 5: ЗАДАНИЯ -->
+  <div class="tab-content" id="tabQuests">
+    <div class="page-pad">
+      <div class="panel-box">
+        <div class="panel-header">БОЕВЫЕ ПРИКАЗЫ</div>
+        <p style="font-size:12px; color:#94a3b8;">• Заполните шкалу черепов (5 побед) для получения бонусного сундука.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- НИЖНЕЕ МЕНЮ (5 ВКЛАДОК) -->
+  <div class="bottom-nav">
+    <div class="nav-item" onclick="openTab('tabShop', this)"><span class="nav-icon">🪙</span>Магазин</div>
+    <div class="nav-item" onclick="openTab('tabCards', this)"><span class="nav-icon">🃏</span>Карты</div>
+    <div class="nav-item active" onclick="openTab('tabBattle', this)"><span class="nav-icon">⚔️</span>Битва</div>
+    <div class="nav-item" onclick="openTab('tabClans', this)"><span class="nav-icon">🛡️</span>Кланы</div>
+    <div class="nav-item" onclick="openTab('tabQuests', this)"><span class="nav-icon">📜</span>Задания</div>
+  </div>
 </div>
 
-<!-- ЭКРАН 2: ПОЛЕ БОЯ 3x3 -->
-<div class="screen" id="battleScreen">
-  <div class="battle-header">
-    <button class="btn-retreat" onclick="goMenu()">🏳️ В меню</button>
-    <div class="warlord-badge" id="enemyWarlordTitle">Враг: Орда Орков</div>
+<!-- ЭКРАН БОЯ -->
+<div class="battle-overlay" id="battleOverlay">
+  <div class="battle-top">
+    <button class="btn-small" onclick="closeBattle()">🏳️ Отступить</button>
+    <span style="font-size:12px; font-weight:800; color:var(--gold);" id="enemyTitle">ВРАГ</span>
   </div>
-
   <div class="board-row" id="enemyBoard"></div>
-
-  <div class="battle-log" id="battleLog">Выбери тип приказа для атаки всего отряда!</div>
-
+  <div class="battle-log" id="battleLog">Выбери тип атаки!</div>
   <div class="board-row" id="playerBoard"></div>
-
-  <div class="command-panel" id="commandPanel">
-    <div class="cmd-btn" onclick="executeTurn('melee')">
-      <span class="cmd-icon">⚔️</span>
-      <span class="cmd-title">Ближний</span>
-      <span class="cmd-total" id="totalMelee">0</span>
-    </div>
-    <div class="cmd-btn" onclick="executeTurn('ranged')">
-      <span class="cmd-icon">🔫</span>
-      <span class="cmd-title">Стрельба</span>
-      <span class="cmd-total" id="totalRanged">0</span>
-    </div>
-    <div class="cmd-btn" onclick="executeTurn('psychic')">
-      <span class="cmd-icon">🔮</span>
-      <span class="cmd-title">Псайкер</span>
-      <span class="cmd-total" id="totalPsychic">0</span>
-    </div>
+  <div class="cmd-row" id="cmdRow">
+    <button class="cmd-btn" onclick="doTurn('melee')">⚔️ Ближний<br><b id="totMelee" style="color:var(--gold);">0</b></button>
+    <button class="cmd-btn" onclick="doTurn('ranged')">🔫 Стрельба<br><b id="totRanged" style="color:var(--gold);">0</b></button>
+    <button class="cmd-btn" onclick="doTurn('psychic')">🔮 Псайкер<br><b id="totPsychic" style="color:var(--gold);">0</b></button>
   </div>
 </div>
 
-<!-- МОДАЛЬНОЕ ОКНО ИТОГА БОЯ -->
-<div class="modal" id="resultModal">
-  <div class="modal-box">
-    <div class="modal-title" id="resultTitle">Победа!</div>
-    <div class="modal-reward" id="resultReward">+25 💀 черепов зачислено</div>
-    <button class="btn-primary" onclick="closeModalToMenu()">Вернуться в штаб</button>
-  </div>
-</div>
-<script>
-  const tg = window.Telegram && window.Telegram.WebApp;
-  if (tg) {
-    tg.expand();
-    tg.setHeaderColor('#0b0d10');
-    if (tg.initDataUnsafe && tg.initDataUnsafe.user) {
-      document.getElementById('tgUserName').innerText = tg.initDataUnsafe.user.first_name;
-    }
-  }
-
-  function haptic(type = 'light') {
-    if (tg && tg.HapticFeedback) {
-      tg.HapticFeedback.impactOccurred(type);
-    }
-  }
-
-  let stats = JSON.parse(localStorage.getItem('grimdark_stats')) || { skulls: 0, wins: 0 };
-  function updateProfileUI() {
-    document.getElementById('skullsCount').innerText = stats.skulls;
-    document.getElementById('winsCount').innerText = stats.wins;
-    let rank = 'Неофит';
-    if (stats.wins >= 3) rank = 'Боевой Брат';
-    if (stats.wins >= 7) rank = 'Сержант Ветеранов';
-    if (stats.wins >= 15) rank = 'Капитан Роты';
-    document.getElementById('playerRank').innerText = 'Ранг: ' + rank;
-  }
-  updateProfileUI();
-
-  const DECKS = {
-    ultramarines: {
-      name: 'Ультрамарины',
-      style: 'player',
-      units: [
-        { name: 'Такт. Десантник', icon: '🛡️', hp: 85, maxHp: 85, melee: 20, ranged: 30, psychic: 5 },
-        { name: 'Капитан Титус', icon: '⚔️', hp: 120, maxHp: 120, melee: 35, ranged: 35, psychic: 10 },
-        { name: 'Библиарий', icon: '🔮', hp: 80, maxHp: 80, melee: 15, ranged: 20, psychic: 40 }
-      ]
-    },
-    alpha: {
-      name: 'Альфа-Легион',
-      style: 'alpha',
-      units: [
-        { name: 'Диверсант', icon: '🗡️', hp: 80, maxHp: 80, melee: 32, ranged: 25, psychic: 10 },
-        { name: 'Омегон-Тень', icon: '🐍', hp: 115, maxHp: 115, melee: 40, ranged: 30, psychic: 20 },
-        { name: 'Снайпер-Лерней', icon: '🎯', hp: 75, maxHp: 75, melee: 18, ranged: 42, psychic: 10 }
-      ]
-    },
-    orks: {
-      name: 'Орки',
-      style: 'enemy',
-      units: [
-        { name: 'Рубака', icon: '🪓', hp: 95, maxHp: 95, melee: 36, ranged: 12, psychic: 0 },
-        { name: 'Варбосс Граз', icon: '👹', hp: 140, maxHp: 140, melee: 48, ranged: 20, psychic: 5 },
-        { name: 'Чудила-Бойз', icon: '⚡', hp: 75, maxHp: 75, melee: 15, ranged: 10, psychic: 42 }
-      ]
-    }
-  };
-
-  let selectedFaction = 'ultramarines';
-  let playerUnits = [];
-  let enemyUnits = [];
-  let turnNumber = 1;
-  let isPlayerTurn = true;
-
-  function selectFaction(faction, el) {
-    haptic('light');
-    selectedFaction = faction;
-    document.querySelectorAll('.faction-card').forEach(c => c.classList.remove('selected'));
-    el.classList.add('selected');
-  }
-
-  function startBattle() {
-    haptic('medium');
-    turnNumber = 1;
-    isPlayerTurn = true;
-    playerUnits = JSON.parse(JSON.stringify(DECKS[selectedFaction].units));
-
-    const enemies = Object.keys(DECKS).filter(k => k !== selectedFaction);
-    const enemyKey = enemies[Math.floor(Math.random() * enemies.length)];
-    enemyUnits = JSON.parse(JSON.stringify(DECKS[enemyKey].units));
-    document.getElementById('enemyWarlordTitle').innerText = 'Противник: ' + DECKS[enemyKey].name;
-
-    document.getElementById('menuScreen').classList.remove('active');
-    document.getElementById('battleScreen').classList.add('active');
-    document.getElementById('battleLog').innerText = 'Твой ход! Выбери тип атаки для всех бойцов.';
-    renderBoard();
-  }
-
-  function goMenu() {
-    haptic('light');
-    document.getElementById('battleScreen').classList.remove('active');
-    document.getElementById('menuScreen').classList.add('active');
-  }
-   function renderBoard() {
-    const pBoard = document.getElementById('playerBoard');
-    const eBoard = document.getElementById('enemyBoard');
-    pBoard.innerHTML = '';
-    eBoard.innerHTML = '';
-
-    let sumMelee = 0, sumRanged = 0, sumPsychic = 0;
-
-    playerUnits.forEach((u, idx) => {
-      const bonusRanged = selectedFaction === 'ultramarines' ? 5 : 0;
-      const bonusMelee = selectedFaction === 'orks' ? 8 : 0;
-      const m = u.melee + bonusMelee;
-      const r = u.ranged + bonusRanged;
-      const p = u.psychic;
-
-      if (u.hp > 0) {
-        sumMelee += m;
-        sumRanged += r;
-        sumPsychic += p;
-      }
-
-      pBoard.innerHTML += `
-        <div class="unit-card ${DECKS[selectedFaction].style} ${u.hp <= 0 ? 'dead' : ''}" id="pCard${idx}">
-          <div class="unit-name">${u.name}</div>
-          <div class="unit-art">${u.icon}</div>
-          <div class="unit-hp">❤️ ${u.hp}</div>
-          <div class="unit-stats">
-            <span>⚔️${m}</span>
-            <span>🔫${r}</span>
-            <span>🔮${p}</span>
-          </div>
-        </div>`;
-    });
-
-    enemyUnits.forEach((u, idx) => {
-      eBoard.innerHTML += `
-        <div class="unit-card enemy ${u.hp <= 0 ? 'dead' : ''}" id="eCard${idx}">
-          <div class="unit-name">${u.name}</div>
-          <div class="unit-art">${u.icon}</div>
-          <div class="unit-hp">❤️ ${u.hp}</div>
-          <div class="unit-stats">
-            <span>⚔️${u.melee}</span>
-            <span>🔫${u.ranged}</span>
-            <span>🔮${u.psychic}</span>
-          </div>
-        </div>`;
-    });
-
-    const mult = (selectedFaction === 'alpha' && turnNumber === 1) ? 1.5 : 1;
-    document.getElementById('totalMelee').innerText = Math.round(sumMelee * mult);
-    document.getElementById('totalRanged').innerText = Math.round(sumRanged * mult);
-    document.getElementById('totalPsychic').innerText = Math.round(sumPsychic * mult);
-
-    const panel = document.getElementById('commandPanel');
-    if (isPlayerTurn) panel.classList.remove('disabled');
-    else panel.classList.add('disabled');
-  }
-
-  function showDamage(cardId, amount) {
-    const card = document.getElementById(cardId);
-    if (!card) return;
-    card.classList.add('shake');
-    setTimeout(() => card.classList.remove('shake'), 300);
-    const pop = document.createElement('div');
-    pop.className = 'dmg-popup';
-    pop.innerText = '-' + amount;
-    card.appendChild(pop);
-    setTimeout(() => pop.remove(), 800);
-  }
-
-  function findTarget(units, preferredIdx) {
-    if (units[preferredIdx] && units[preferredIdx].hp > 0) return preferredIdx;
-    return units.findIndex(u => u.hp > 0);
-  }
-
-  function executeTurn(type) {
-    if (!isPlayerTurn) return;
-    isPlayerTurn = false;
-    haptic('heavy');
-    renderBoard();
-
-    const mult = (selectedFaction === 'alpha' && turnNumber === 1) ? 1.5 : 1;
-    let totalDealt = 0;
-
-    playerUnits.forEach((u, idx) => {
-      if (u.hp <= 0) return;
-      let dmg = u[type];
-      if (selectedFaction === 'ultramarines' && type === 'ranged') dmg += 5;
-      if (selectedFaction === 'orks' && type === 'melee') dmg += 8;
-      dmg = Math.round(dmg * mult);
-
-      const targetIdx = findTarget(enemyUnits, idx);
-      if (targetIdx !== -1 && dmg > 0) {
-        enemyUnits[targetIdx].hp = Math.max(0, enemyUnits[targetIdx].hp - dmg);
-        totalDealt += dmg;
-        showDamage('eCard' + targetIdx, dmg);
-      }
-    });
-
-    renderBoard();
-
-    if (enemyUnits.every(u => u.hp <= 0)) {
-      setTimeout(() => finishBattle(true), 700);
-      return;
-    }
-
-    document.getElementById('battleLog').innerText = `Твой отряд нанёс ${totalDealt} урона! Ответ врага...`;
-
-    setTimeout(() => {
-      const types = ['melee', 'ranged', 'psychic'];
-      const bestType = types.reduce((a, b) => {
-        const sumA = enemyUnits.reduce((s, u) => u.hp > 0 ? s + u[a] : s, 0);
-        const sumB = enemyUnits.reduce((s, u) => u.hp > 0 ? s + u[b] : s, 0);
-        return sumA > sumB ? a : b;
-      });
-
-      let enemyTotal = 0;
-      enemyUnits.forEach((u, idx) => {
-        if (u.hp <= 0) return;
-        const dmg = u[bestType];
-        const targetIdx = findTarget(playerUnits, idx);
-        if (targetIdx !== -1 && dmg > 0) {
-          playerUnits[targetIdx].hp = Math.max(0, playerUnits[targetIdx].hp - dmg);
-          enemyTotal += dmg;
-          showDamage('pCard' + targetIdx, dmg);
-        }
-      });
-
-      haptic('medium');
-      turnNumber++;
-      renderBoard();
-
-      if (playerUnits.every(u => u.hp <= 0)) {
-        setTimeout(() => finishBattle(false), 700);
-        return;
-      }
-
-      isPlayerTurn = true;
-      renderBoard();
-      document.getElementById('battleLog').innerText = `Враг ответил (${enemyTotal} урона). Твой ход!`;
-    }, 1100);
-  }
-
-  function finishBattle(isWin) {
-    const modal = document.getElementById('resultModal');
-    const title = document.getElementById('resultTitle');
-    const reward = document.getElementById('resultReward');
-
-    if (isWin) {
-      stats.wins += 1;
-      stats.skulls += 25;
-      title.innerText = 'Победа во славу!';
-      title.style.color = '#4ade80';
-      reward.innerText = 'Награда: +25 💀 черепов';
-    } else {
-      stats.skulls += 5;
-      title.innerText = 'Отряд пал';
-      title.style.color = '#ef4444';
-      reward.innerText = 'Утешительная награда: +5 💀 черепов';
-    }
-    localStorage.setItem('grimdark_stats', JSON.stringify(stats));
-    updateProfileUI();
-    modal.classList.add('active');
-  }
-
-  function closeModalToMenu() {
-    document.getElementById('resultModal').classList.remove('active');
-    goMenu();
-  }
-
-  const canvas = document.getElementById('fogCanvas');
-  const ctx = canvas.getContext('2d');
-  let width, height;
-
-  function resize() {
-    width = canvas.width = window.innerWidth;
-    height = canvas.height = window.innerHeight;
-  }
-  window.addEventListener('resize', resize);
-  resize();
-
-  const fogClouds = Array.from({ length: 24 }, () => ({
-    x: Math.random() * width,
-    y: Math.random() * height,
-    r: Math.random() * 150 + 90,
-    vx: (Math.random() - 0.5) * 0.5,
-    vy: (Math.random() - 0.5) * 0.25,
-    alpha: Math.random() * 0.14 + 0.04
-  }));
-
-  const embers = Array.from({ length: 18 }, () => ({
-    x: Math.random() * width,
-    y: Math.random() * height,
-    size: Math.random() * 2 + 1,
-    vx: (Math.random() - 0.5) * 0.4,
-    vy: -(Math.random() * 0.6 + 0.2),
-    alpha: Math.random() * 0.5 + 0.2
-  }));
-
-  function animateAtmosphere() {
-    ctx.clearRect(0, 0, width, height);
-
-    for (let p of fogClouds) {
-      p.x += p.vx;
-      p.y += p.vy;
-      if (p.x < -p.r) p.x = width + p.r;
-      if (p.x > width + p.r) p.x = -p.r;
-      if (p.y < -p.r) p.y = height + p.r;
-      if (p.y > height + p.r) p.y = -p.r;
-
-      const grad = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r);
-      grad.addColorStop(0, `rgba(170, 185, 205, ${p.alpha})`);
-      grad.addColorStop(1, 'rgba(170, 185, 205, 0)');
-      ctx.fillStyle = grad;
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    for (let e of embers) {
-      e.x += e.vx;
-      e.y += e.vy;
-      if (e.y < 0) { e.y = height; e.x = Math.random() * width; }
-      ctx.fillStyle = `rgba(212, 175, 55, ${e.alpha})`;
-      ctx.beginPath();
-      ctx.arc(e.x, e.y, e.size, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    requestAnimationFrame(animateAtmosphere);
-  }
-  animateAtmosphere();
-</script>
+<script src="game.js"></script>
 </body>
 </html>
